@@ -1,0 +1,507 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --window-bg: #242424;
+  --header-bg: #303030;
+  --surface-bg: #2d2d2d;
+  --surface-hover: #363636;
+  --border: #454545;
+  --text: #ffffff;
+  --text-muted: #c0bfbc;
+  --accent: #3584e4;
+  --accent-hover: #4b95ed;
+}
+
+body {
+  margin: 0;
+  background: var(--window-bg);
+  color: var(--text);
+  font-family: "Cantarell", "Inter", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+a,
+input {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.invoice-print {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .invoice-print,
+  .invoice-print * {
+    visibility: visible !important;
+  }
+
+  .invoice-print {
+    position: absolute;
+    inset: 0 auto auto 0;
+    display: block !important;
+    width: 100%;
+    background: #fff;
+    color: #171717;
+    font-family: Arial, Helvetica, sans-serif;
+  }
+
+  .invoice-print-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    border-bottom: 2px solid #222;
+    padding-bottom: 20px;
+  }
+
+  .invoice-print-header h1 {
+    margin: 4px 0 0;
+    font-size: 30px;
+  }
+
+  .invoice-print-eyebrow {
+    color: #555;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .invoice-print-meta {
+    text-align: right;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+
+  .invoice-print-parties {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+    margin: 28px 0;
+  }
+
+  .invoice-print-parties h2 {
+    margin-bottom: 6px;
+    color: #555;
+    font-size: 11px;
+    text-transform: uppercase;
+  }
+
+  .invoice-print-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  .invoice-print-table th,
+  .invoice-print-table td {
+    border-bottom: 1px solid #ddd;
+    padding: 10px 8px;
+    text-align: left;
+  }
+
+  .invoice-print-table th:not(:first-child),
+  .invoice-print-table td:not(:first-child) {
+    text-align: right;
+  }
+
+  .invoice-print-total {
+    margin: 20px 0 0 auto;
+    max-width: 280px;
+    text-align: right;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+
+  .invoice-print--client {
+    background: #fff;
+    color: #1b1b1c;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body:has(.invoice-print--client) {
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .invoice-print-client-header {
+    align-items: center;
+    min-height: 76px;
+    padding: 12px 18px;
+    border: 2px solid #565a9d;
+    border-radius: 14px;
+    background: #252527;
+    color: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .invoice-print-client-logo {
+    display: block;
+    width: 126px;
+    height: auto;
+    object-fit: contain;
+  }
+
+  .invoice-print-client-number {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.55;
+    text-align: right;
+  }
+
+  .invoice-print-client-number p {
+    margin: 0 0 2px;
+  }
+
+  .invoice-print-client-number strong {
+    letter-spacing: 0.1em;
+  }
+
+  .invoice-print-client-parties {
+    gap: 12px;
+    margin: 14px 3px 16px;
+  }
+
+  .invoice-print-client-card {
+    min-width: 0;
+    padding: 11px 14px;
+    border: 2px solid #565a9d;
+    border-radius: 10px;
+    background: #252527;
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .invoice-print-client-card h2 {
+    margin: 0 0 4px;
+    color: inherit;
+    font-size: 11px;
+    line-height: inherit;
+  }
+
+  .invoice-print-client-card p {
+    margin: 0;
+  }
+
+  .invoice-print-client-table-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 45px 125px 105px;
+    gap: 8px;
+    padding: 0 12px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #565a9d;
+  }
+
+  .invoice-print-client-table-heading span:nth-child(2) {
+    text-align: center;
+  }
+
+  .invoice-print-client-table-heading span:nth-child(n + 3) {
+    text-align: right;
+  }
+
+  .invoice-print-client-table-wrap {
+    border: 2px solid #565a9d;
+    border-radius: 8px;
+    background: #ededed;
+    color: #1b1b1c;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .invoice-print-client-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 11px;
+  }
+
+  .invoice-print-client-table td {
+    padding: 8px;
+    border-bottom: 1px solid #d5d5d5;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+  }
+
+  .invoice-print-client-table td:nth-child(2) {
+    width: 45px;
+    text-align: center;
+  }
+
+  .invoice-print-client-table td:nth-child(3) {
+    width: 125px;
+    text-align: right;
+  }
+
+  .invoice-print-client-table td:nth-child(4) {
+    width: 105px;
+    text-align: right;
+  }
+
+  .invoice-print-client-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 65mm;
+    align-items: start;
+    gap: 8mm;
+    margin-top: 14px;
+  }
+
+  .invoice-print-client-payment {
+    max-width: 100mm;
+    color: #000;
+    font-size: 9px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .invoice-print-client-payment h2 {
+    margin: 0 0 2px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .invoice-print-client-payment p {
+    margin: 0;
+  }
+
+  .invoice-print-client-total {
+    display: flex;
+    width: 65mm;
+    height: 23mm;
+    box-sizing: border-box;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 0 2mm;
+    border-radius: 10px;
+    background: #565a9d;
+    color: #fff;
+    font-size: 40px;
+    line-height: 1;
+    white-space: nowrap;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .invoice-print-client-total--compact {
+    font-size: 24px;
+  }
+
+  .invoice-print-client-total--long {
+    font-size: 16px;
+  }
+
+  .invoice-print-client-total--extra-long {
+    font-size: 12px;
+  }
+
+  .invoice-print--actor {
+    background: #fff;
+    color: #1b1b1c;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body:has(.invoice-print--actor) {
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .invoice-print-actor-header {
+    align-items: center;
+    min-height: 76px;
+    padding: 12px 18px;
+    border: 2px solid #565a9d;
+    border-radius: 14px;
+    background: #252527;
+    color: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .invoice-print-actor-logo {
+    display: block;
+    width: 126px;
+    height: auto;
+    object-fit: contain;
+  }
+
+  .invoice-print-actor-number {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.55;
+    text-align: right;
+  }
+
+  .invoice-print-actor-number p {
+    margin: 0 0 2px;
+  }
+
+  .invoice-print-actor-number strong {
+    letter-spacing: 0.1em;
+  }
+
+  .invoice-print-actor-parties {
+    gap: 12px;
+    margin: 14px 3px 16px;
+  }
+
+  .invoice-print-actor-card {
+    min-width: 0;
+    padding: 11px 14px;
+    border: 2px solid #565a9d;
+    border-radius: 10px;
+    background: #252527;
+    color: #fff;
+    font-size: 11px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .invoice-print-actor-card h2 {
+    margin: 0 0 4px;
+    color: inherit;
+    font-size: 11px;
+    line-height: inherit;
+  }
+
+  .invoice-print-actor-card p {
+    margin: 0;
+  }
+
+  .invoice-print-actor-table-heading {
+    display: grid;
+    grid-template-columns: 80px 95px minmax(0, 1fr) 45px 95px 95px;
+    gap: 8px;
+    padding: 0 12px 7px;
+    color: #565a9d;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .invoice-print-actor-table-heading span:nth-child(4) {
+    text-align: center;
+  }
+
+  .invoice-print-actor-table-heading span:nth-child(n + 5) {
+    text-align: right;
+  }
+
+  .invoice-print-actor-table-wrap {
+    border: 2px solid #565a9d;
+    border-radius: 8px;
+    background: #ededed;
+    color: #1b1b1c;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .invoice-print-actor-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 11px;
+  }
+
+  .invoice-print-actor-table td {
+    padding: 8px;
+    border-bottom: 1px solid #d5d5d5;
+    overflow-wrap: anywhere;
+    vertical-align: top;
+  }
+
+  .invoice-print-actor-table td:nth-child(1),
+  .invoice-print-actor-table td:nth-child(2),
+  .invoice-print-actor-table td:nth-child(3) {
+    text-align: left;
+  }
+
+  .invoice-print-actor-table td:nth-child(1) {
+    width: 80px;
+  }
+
+  .invoice-print-actor-table td:nth-child(2) {
+    width: 95px;
+  }
+
+  .invoice-print-actor-table td:nth-child(3) {
+    width: auto;
+  }
+
+  .invoice-print-actor-table td:nth-child(4) {
+    width: 45px;
+    text-align: center;
+  }
+
+  .invoice-print-actor-table td:nth-child(5),
+  .invoice-print-actor-table td:nth-child(6) {
+    width: 95px;
+    text-align: right;
+  }
+
+  .invoice-print-actor-footer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 65mm;
+    align-items: start;
+    gap: 8mm;
+    margin-top: 14px;
+  }
+
+  .invoice-print-actor-total {
+    display: flex;
+    width: 65mm;
+    height: 23mm;
+    box-sizing: border-box;
+    min-width: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 0 2mm;
+    border-radius: 10px;
+    background: #565a9d;
+    color: #fff;
+    font-size: 40px;
+    line-height: 1;
+    white-space: nowrap;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .invoice-print-actor-total--compact {
+    font-size: 24px;
+  }
+
+  .invoice-print-actor-total--long {
+    font-size: 16px;
+  }
+
+  .invoice-print-actor-total--extra-long {
+    font-size: 12px;
+  }
+}
