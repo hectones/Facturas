@@ -310,8 +310,12 @@ a {
     font-size: 24px;
   }
 
+  .invoice-print-client-total--medium {
+    font-size: 18px;
+  }
+
   .invoice-print-client-total--long {
-    font-size: 16px;
+    font-size: 14px;
   }
 
   .invoice-print-client-total--extra-long {
@@ -497,8 +501,12 @@ a {
     font-size: 24px;
   }
 
+  .invoice-print-actor-total--medium {
+    font-size: 18px;
+  }
+
   .invoice-print-actor-total--long {
-    font-size: 16px;
+    font-size: 14px;
   }
 
   .invoice-print-actor-total--extra-long {

@@ -6,8 +6,13 @@ import { MongoConfigurationError } from "@/lib/mongodb";
 import {
   InvoiceContentConflictError,
   InvoiceNumberConflictError,
+  loadInvoiceHistory,
   persistInvoice,
 } from "./invoice-store";
+import type {
+  InvoiceHistoryResult,
+  InvoiceHistoryType,
+} from "./invoice-history-types";
 import type {
   InvoiceSaveRequest,
   InvoiceSaveResult,
@@ -84,6 +89,50 @@ export async function saveInvoice(
       ok: false,
       message:
         "No se pudo guardar la factura. Verifica la conexión con MongoDB e inténtalo de nuevo.",
+    };
+  }
+}
+
+export async function getInvoiceHistory(
+  type: InvoiceHistoryType,
+): Promise<InvoiceHistoryResult> {
+  const session = await auth();
+  const email = session?.user?.email;
+  if (!email || !isAdminEmail(email)) {
+    return { ok: false, message: "No autorizado." };
+  }
+
+  if (type !== "client" && type !== "actor") {
+    return { ok: false, message: "Tipo de factura no válido." };
+  }
+
+  try {
+    return { ok: true, invoices: await loadInvoiceHistory(type) };
+  } catch (error) {
+    const errorName =
+      error instanceof Error ? error.name : "Unknown history error";
+    const errorCode =
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      typeof error.code === "number"
+        ? error.code
+        : undefined;
+    const errorMessage =
+      error instanceof Error ? error.message : "Unknown invoice history error";
+    console.error(
+      "Invoice history read failed:",
+      errorName,
+      errorCode,
+      errorMessage,
+    );
+
+    return {
+      ok: false,
+      message:
+        error instanceof MongoConfigurationError
+          ? "Configura MONGODB_URI en .env.local para poder consultar facturas."
+          : "No se pudo cargar el historial. Verifica la conexión con MongoDB e inténtalo de nuevo.",
     };
   }
 }

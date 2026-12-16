@@ -12,6 +12,11 @@ import type {
   InvoiceSaveLine,
   InvoiceSaveRequest,
 } from "./invoice-types";
+import type {
+  InvoiceHistoryInvoice,
+  InvoiceHistoryLine,
+  InvoiceHistoryType,
+} from "./invoice-history-types";
 
 const maximumUnsignedValue = BigInt("18446744073709551615");
 const maximumProduct = BigInt("340282366920938463463374607431768211455");
@@ -35,6 +40,49 @@ type ComputedLine = {
 };
 
 type InvoiceDocument = Document & { _id: string };
+
+type StoredInvoiceLine = Document & {
+  character?: string;
+  description: string;
+  quantity: Decimal128 | string;
+  unitPrice: Decimal128 | string;
+  amount: Decimal128 | string;
+};
+
+type StoredInvoiceBase = Document & {
+  invoiceNumber: string;
+  date: string;
+  issuer: {
+    representative: string;
+    email: string;
+    location: string;
+  };
+  total: Decimal128 | string;
+  createdAt: Date;
+};
+
+type StoredClientInvoice = StoredInvoiceBase & {
+  recipient: {
+    companyName: string;
+    registrationNumber: string;
+    fiscalAddress: string;
+    country: string;
+    state: string;
+  };
+  items: StoredInvoiceLine[];
+};
+
+type StoredActorInvoice = StoredInvoiceBase & {
+  recipient: {
+    name: string;
+    paymentMethod: string;
+    id: string;
+  };
+  series: Array<{
+    name: string;
+    concepts: StoredInvoiceLine[];
+  }>;
+};
 
 export class InvoiceNumberConflictError extends Error {
   constructor() {
@@ -295,6 +343,78 @@ async function findExistingInvoice(
     { invoiceNumber },
     { projection: { requestId: 1, requestFingerprint: 1 } },
   );
+}
+
+function serializeInvoiceLine(line: StoredInvoiceLine): InvoiceHistoryLine {
+  return {
+    ...(line.character ? { character: line.character } : {}),
+    description: line.description,
+    quantity: line.quantity.toString(),
+    unitPrice: line.unitPrice.toString(),
+    amount: line.amount.toString(),
+  };
+}
+
+function serializeInvoiceBase(invoice: StoredInvoiceBase) {
+  if (!(invoice.createdAt instanceof Date) || Number.isNaN(invoice.createdAt.getTime())) {
+    throw new Error(`Invoice ${invoice.invoiceNumber} has an invalid creation date.`);
+  }
+
+  return {
+    invoiceNumber: invoice.invoiceNumber,
+    date: invoice.date,
+    issuer: invoice.issuer,
+    total: invoice.total.toString(),
+    createdAt: invoice.createdAt.toISOString(),
+  };
+}
+
+export async function loadInvoiceHistory(
+  type: InvoiceHistoryType,
+): Promise<InvoiceHistoryInvoice[]> {
+  const database = await getMongoDatabase();
+  const projection = {
+    _id: 0,
+    invoiceNumber: 1,
+    date: 1,
+    issuer: 1,
+    recipient: 1,
+    items: 1,
+    series: 1,
+    total: 1,
+    createdAt: 1,
+  } as const;
+
+  if (type === "client") {
+    const invoices = await database
+      .collection<StoredClientInvoice>("Clients")
+      .find({}, { projection })
+      .sort({ date: -1, createdAt: -1 })
+      .toArray();
+
+    return invoices.map((invoice) => ({
+      ...serializeInvoiceBase(invoice),
+      type,
+      recipient: invoice.recipient,
+      items: invoice.items.map(serializeInvoiceLine),
+    }));
+  }
+
+  const invoices = await database
+    .collection<StoredActorInvoice>("Actors")
+    .find({}, { projection })
+    .sort({ date: -1, createdAt: -1 })
+    .toArray();
+
+  return invoices.map((invoice) => ({
+    ...serializeInvoiceBase(invoice),
+    type,
+    recipient: invoice.recipient,
+    series: invoice.series.map((series) => ({
+      name: series.name,
+      concepts: series.concepts.map(serializeInvoiceLine),
+    })),
+  }));
 }
 
 export async function persistInvoice(

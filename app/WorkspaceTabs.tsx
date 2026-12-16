@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import InvoiceBuilder from "./facturas/InvoiceBuilder";
+import InvoiceHistory from "./facturas/InvoiceHistory";
 
 const workspaceTabs = [
   {
@@ -72,6 +73,11 @@ export default function WorkspaceTabs({
               <InvoiceBuilder
                 accountEmail={accountEmail}
                 accountName={accountName}
+                invoicePaymentDetails={invoicePaymentDetails}
+              />
+            ) : tab.id === "history" ? (
+              <InvoiceHistory
+                active={tab.id === activeTab}
                 invoicePaymentDetails={invoicePaymentDetails}
               />
             ) : (

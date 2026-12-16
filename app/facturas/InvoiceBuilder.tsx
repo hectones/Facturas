@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
 import { saveInvoice } from "./actions";
+import InvoicePrintDocument, {
+  getInvoicePrintTitle,
+  type PrintableInvoice,
+} from "./InvoicePrintDocument";
 import type { InvoiceSaveRequest } from "./invoice-types";
 
 type InvoiceItem = {
@@ -206,23 +209,6 @@ function createInvoiceDraft(
   };
 }
 
-function getDateLabel(value: string): string {
-  if (!value) {
-    return "";
-  }
-
-  return new Date(`${value}T00:00:00`).toLocaleDateString("es-VE");
-}
-
-function sanitizeFileNamePart(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9_-]+/g, "_")
-    .replace(/_+/g, "_")
-    .replace(/^_+|_+$/g, "");
-}
-
 export default function InvoiceBuilder({
   accountEmail,
   accountName,
@@ -413,15 +399,67 @@ export default function InvoiceBuilder({
     }
   }, [calculator, calculationItems, parsedItems]);
   const formattedInvoiceTotal = formatAmountCents(calculation.totalCents);
-  const invoiceTotalTextLength = `USD ${formattedInvoiceTotal}`.length;
-  const invoiceTotalSizeClass =
-    invoiceTotalTextLength > 28
-      ? "extra-long"
-      : invoiceTotalTextLength > 20
-        ? "long"
-        : invoiceTotalTextLength > 10
-          ? "compact"
-          : null;
+  const printableInvoice: PrintableInvoice =
+    activeInvoiceType === "client"
+      ? {
+          type: "client",
+          invoiceNumber,
+          date: draft.date,
+          issuer: {
+            representative: draft.representative,
+            email: draft.issuerEmail,
+            location: draft.issuerLocation,
+          },
+          recipient: {
+            companyName: draft.companyName,
+            registrationNumber: draft.registrationNumber,
+            fiscalAddress: draft.fiscalAddress,
+            country: draft.country,
+            state: draft.state,
+          },
+          items: draft.items.map((item, index) => ({
+            description: item.description,
+            quantity: item.quantity,
+            unitPrice: formatAmountCents(parseTwoDecimals(item.unitPrice)),
+            total: formatAmountCents(calculation.lineTotals[index] ?? null),
+          })),
+          total: formattedInvoiceTotal,
+        }
+      : {
+          type: "actor",
+          invoiceNumber,
+          date: draft.date,
+          issuer: {
+            representative: draft.representative,
+            email: draft.issuerEmail,
+            location: draft.issuerLocation,
+          },
+          recipient: {
+            name: draft.actorName,
+            paymentMethod: draft.actorPaymentMethod,
+            id: draft.actorId,
+          },
+          series: draft.series.map((series) => ({
+            name: series.name,
+            concepts: series.concepts.map((concept) => {
+              const lineIndex = calculationItems.findIndex(
+                (item) => item.id === concept.id,
+              );
+              return {
+                character: concept.character,
+                description: concept.description,
+                quantity: concept.quantity,
+                unitPrice: formatAmountCents(
+                  parseTwoDecimals(concept.unitPrice),
+                ),
+                total: formatAmountCents(
+                  calculation.lineTotals[lineIndex] ?? null,
+                ),
+              };
+            }),
+          })),
+          total: formattedInvoiceTotal,
+        };
 
   function updateItem(
     id: number,
@@ -709,16 +747,7 @@ export default function InvoiceBuilder({
       }
 
       const originalTitle = document.title;
-      {
-        const customerName =
-          activeInvoiceType === "client" ? draft.companyName : draft.actorName;
-        const safeCustomerName =
-          sanitizeFileNamePart(customerName) ||
-          (activeInvoiceType === "client" ? "cliente" : "actor");
-        const fileInvoiceNumber =
-          sanitizeFileNamePart(invoiceNumber) || "sin_numero";
-        document.title = `factura_${safeCustomerName}_${fileInvoiceNumber}`;
-      }
+      document.title = getInvoicePrintTitle(printableInvoice);
 
       const restoreTitle = () => {
         document.title = originalTitle;
@@ -1320,188 +1349,10 @@ export default function InvoiceBuilder({
         ) : null}
       </div>
 
-      <article
-        aria-hidden="true"
-        className={`invoice-print invoice-print--${activeInvoiceType}`}
-      >
-        {activeInvoiceType === "client" ? (
-          <>
-            <header className="invoice-print-header invoice-print-client-header">
-              <Image
-                alt="Astral Audiolab"
-                className="invoice-print-client-logo"
-                height={442}
-                loading="eager"
-                src="/astral-audiolab-logo-white.png"
-                unoptimized
-                width={1062}
-              />
-              <div className="invoice-print-client-number">
-                <p>INVOICE NO.</p>
-                <strong>{invoiceNumber}</strong>
-              </div>
-            </header>
-
-            <div className="invoice-print-parties invoice-print-client-parties">
-              <section className="invoice-print-client-card">
-                <h2>
-                  Bill To: <span>{draft.companyName}</span>
-                </h2>
-                <p>
-                  <strong>Registration Number:</strong>{" "}
-                  {draft.registrationNumber}
-                </p>
-                <p>
-                  <strong>Address:</strong> {draft.fiscalAddress}
-                </p>
-                <p>
-                  <strong>Location:</strong> {draft.state}, {draft.country}
-                </p>
-              </section>
-              <section className="invoice-print-client-card invoice-print-client-issuer">
-                <p>
-                  <strong>Representative:</strong> {draft.representative}
-                </p>
-                <p>
-                  <strong>Email:</strong> {draft.issuerEmail}
-                </p>
-                <p>
-                  <strong>Location:</strong> {draft.issuerLocation}
-                </p>
-                <p>
-                  <strong>Date:</strong> {getDateLabel(draft.date)}
-                </p>
-              </section>
-            </div>
-
-            <div className="invoice-print-client-table-heading">
-              <span>Description</span>
-              <span>QTN</span>
-              <span>Unite Price (USD)</span>
-              <span>Total (USD)</span>
-            </div>
-            <div className="invoice-print-client-table-wrap">
-              <table className="invoice-print-client-table">
-                <tbody>
-                  {calculationItems.map((item, index) => (
-                    <tr key={item.id}>
-                      <td>{item.description}</td>
-                      <td>{item.quantity}</td>
-                      <td>
-                        {formatAmountCents(parseTwoDecimals(item.unitPrice))}
-                      </td>
-                      <td>
-                        {formatAmountCents(
-                          calculation.lineTotals[index] ?? null,
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="invoice-print-client-footer">
-              {invoicePaymentDetails.length > 0 ? (
-                <section className="invoice-print-client-payment">
-                  <h2>PAYMENT METHOD</h2>
-                  {invoicePaymentDetails.map((detail, index) => (
-                    <p key={`${index}-${detail}`}>{detail}</p>
-                  ))}
-                </section>
-              ) : null}
-              <strong
-                className={`invoice-print-client-total${invoiceTotalSizeClass ? ` invoice-print-client-total--${invoiceTotalSizeClass}` : ""}`}
-              >
-                USD {formattedInvoiceTotal}
-              </strong>
-            </div>
-          </>
-        ) : (
-          <>
-            <header className="invoice-print-header invoice-print-actor-header">
-              <Image
-                alt="Astral Audiolab"
-                className="invoice-print-actor-logo"
-                height={442}
-                loading="eager"
-                src="/astral-audiolab-logo-white.png"
-                unoptimized
-                width={1062}
-              />
-              <div className="invoice-print-actor-number">
-                <p>INVOICE NO.</p>
-                <strong>{invoiceNumber}</strong>
-              </div>
-            </header>
-
-            <div className="invoice-print-parties invoice-print-actor-parties">
-              <section className="invoice-print-actor-card">
-                <h2>
-                  Bill To: <span>{draft.actorName}</span>
-                </h2>
-                <p>
-                  <strong>Payment Method:</strong> {draft.actorPaymentMethod}
-                </p>
-                <p>
-                  <strong>ID:</strong> {draft.actorId}
-                </p>
-              </section>
-              <section className="invoice-print-actor-card invoice-print-actor-issuer">
-                <p>
-                  <strong>Representative:</strong> {draft.representative}
-                </p>
-                <p>
-                  <strong>Email:</strong> {draft.issuerEmail}
-                </p>
-                <p>
-                  <strong>Location:</strong> {draft.issuerLocation}
-                </p>
-                <p>
-                  <strong>Date:</strong> {getDateLabel(draft.date)}
-                </p>
-              </section>
-            </div>
-
-            <div className="invoice-print-actor-table-heading">
-              <span>Series</span>
-              <span>Character</span>
-              <span>Description</span>
-              <span>QTN</span>
-              <span>Unit Price (USD)</span>
-              <span>Total (USD)</span>
-            </div>
-            <div className="invoice-print-actor-table-wrap">
-              <table className="invoice-print-actor-table">
-                <tbody>
-                  {calculationItems.map((item, index) => (
-                    <tr key={item.id}>
-                      <td>{item.seriesName}</td>
-                      <td>{item.character}</td>
-                      <td>{item.description}</td>
-                      <td>{item.quantity}</td>
-                      <td>
-                        {formatAmountCents(parseTwoDecimals(item.unitPrice))}
-                      </td>
-                      <td>
-                        {formatAmountCents(
-                          calculation.lineTotals[index] ?? null,
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="invoice-print-actor-footer">
-              <strong
-                className={`invoice-print-actor-total${invoiceTotalSizeClass ? ` invoice-print-actor-total--${invoiceTotalSizeClass}` : ""}`}
-              >
-                USD {formattedInvoiceTotal}
-              </strong>
-            </div>
-          </>
-        )}
-      </article>
+      <InvoicePrintDocument
+        invoice={printableInvoice}
+        invoicePaymentDetails={invoicePaymentDetails}
+      />
     </>
   );
 }
